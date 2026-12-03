@@ -28,7 +28,7 @@ extern "C" {
 #endif
 
 #define SMLOADER_API_VERSION 5
-#define SMLOADER_VERSION     "1.6.0"
+#define SMLOADER_VERSION     "1.6.1"
 
 typedef struct lua_State lua_State;
 typedef double    lua_Number;

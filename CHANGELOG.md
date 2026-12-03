@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.6.1 — co-op fix
+
+- **Fixed: joining a friend's world could fail with "Invalid checksum for
+  .../Data/Particles/particles.json"** when both players use mods that change
+  game files (WeaponsX, for example). The game checksums some data files right
+  at start-up. On a fast PC it read them before SMLoader had applied the mods'
+  changes, so that player's game kept the checksums of the unmodded files and
+  the host refused them.
+- SMLoader now holds the game's file reads at start-up until every mod and its
+  content are ready. That usually takes less than a second, and the game goes
+  on after 20 seconds whatever happens. `loader.log` shows a line
+  `start-up gate: open ...` when it is done.
+- The overlay hook (WokyMenu, SMJobsSystem and other overlays) now waits for that
+  as well, so it still goes in after the Steam overlay's.
+- Nothing changes for mods: the API is the same (version 5).
+- Every player in a co-op game should update.
+
 ## Installer for 1.6.0
 
 - **SMLoader-Setup-v1.6.0.exe**: one file that installs the same loader as the

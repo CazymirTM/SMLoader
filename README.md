@@ -21,7 +21,7 @@ they load, and the screen, for menus and overlays.
 
 ## Install (players)
 
-**With the installer:** download `SMLoader-Setup-v1.6.0.exe` from **Releases**
+**With the installer:** download `SMLoader-Setup-v1.6.1.exe` from **Releases**
 and run it. It finds the game through Steam (or lets you pick the folder),
 updates an older SMLoader in place, keeps your mods, and adds SMLoader to
 Windows' *Apps & features* so you can uninstall it from there. It only asks for
@@ -30,7 +30,7 @@ warn about it because the exe isn't code-signed: click *More info*, then *Run an
 
 **By hand, from the zip:**
 
-1. Download `SMLoader-v1.6.0.zip` from **Releases**.
+1. Download `SMLoader-v1.6.1.zip` from **Releases**.
 2. Open your game folder: Steam → right-click Scrap Mechanic → *Manage* →
    *Browse local files*.
 3. Copy `Release\winmm.dll` into the game's `Release` folder (next to
@@ -38,7 +38,7 @@ warn about it because the exe isn't code-signed: click *More info*, then *Run an
 4. Copy the `SMLoader` folder into the game folder (next to `Release`).
 5. Put mod `.dll` files in `SMLoader\mods\` and start the game normally.
 
-To check it worked, `SMLoader\loader.log` should start with `SMLoader 1.6.0 starting`.
+To check it worked, `SMLoader\loader.log` should start with `SMLoader 1.6.1 starting`.
 
 **Change mod settings in the game:** press Esc and click **MODS**. Every mod that
 supports it has its own page there. SMLoader's page has the switches from

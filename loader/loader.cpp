@@ -13,6 +13,7 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <bcrypt.h>
+#include <sys/stat.h>
 #include <dxgi.h>
 
 #include <algorithm>
@@ -1523,12 +1524,19 @@ static BOOL CALLBACK FindGameWindow(HWND w, LPARAM out) {
     return TRUE;
 }
 
+static bool StartupGateOpen();
+
 static DWORD WINAPI PresentHookThread(LPVOID) {
-    // Wait for the game's window, then a few seconds more: creating our
-    // throwaway device while the game initialises its own D3D is avoided.
+    // Wait for the game's window and the start-up gate, then a few seconds more:
+    // creating our throwaway device while the game initialises its own D3D is
+    // avoided. The game's window is up before the gate opens, and the game stands
+    // still at the gate: counting from the window alone, the hook went in before
+    // the game's swap chain and the Steam overlay's hook, and the overlay then
+    // called itself until the stack overflowed.
     HWND gameWnd = nullptr;
     for (int i = 0; i < 1200 && !gameWnd; ++i) { EnumWindows(FindGameWindow, (LPARAM)&gameWnd); if (!gameWnd) Sleep(100); }
     if (!gameWnd) { Log("Present hook: game window never appeared"); return 0; }
+    while (!StartupGateOpen()) Sleep(50);
     Sleep(4000);
 
     WNDCLASSEXW wc{sizeof(wc)};
@@ -1630,7 +1638,11 @@ static std::vector<HMODULE> g_mods;
 static void LoadModFiles(std::vector<std::string>& files);
 static void AddLoaderPage(const std::vector<std::string>& files);
 
+static void NoteModsThread();
+static void OpenStartupGate();
+
 static void LoadMods() {
+    NoteModsThread();   // its own reads through the game's imports must not wait
     g_api.version = SMLOADER_API_VERSION;
     g_api.loaderDir = g_loaderDirU8.c_str();
     g_api.gameVersion = nullptr;
@@ -1684,6 +1696,7 @@ static void LoadMods() {
     AddLoaderPage(files);
     Menu_InstallButton();
     Content_Install(g_loaderDirW.c_str(), Log, Api_PatchImport);   // after the mods, so it chains to their hooks
+    OpenStartupGate();
 }
 
 static void LoadModFiles(std::vector<std::string>& files) {
@@ -1926,6 +1939,105 @@ static void** FindImportSlot(HMODULE module, const char* dllName, const char* fu
     return nullptr;
 }
 
+// ---------------------------------------------------------------------------
+// Start-up gate
+//
+// The game starts loading its data on worker threads right away, and it
+// checksums some of those files then (particles.json, toolsets.json, ...).
+// When someone joins a world, those checksums must match the host's. Mods
+// register their content in LoadMods, on another thread, and SMContent hooks
+// in at the end of it. On a fast PC the game read those files first and kept
+// the unmodded checksums, so the host refused the player: "Invalid checksum
+// for .../Data/Particles/particles.json".
+//
+// So until LoadMods has finished, the game's file reads wait here. These are
+// IAT hooks: mods that redirect the same imports chain on top of them.
+// ---------------------------------------------------------------------------
+static HANDLE g_modsReadyEvent = nullptr;
+static std::atomic<bool> g_modsReady{false};
+static std::atomic<bool> g_gateGaveUp{false};
+static std::atomic<DWORD> g_modsThread{0};
+static std::atomic<int> g_gateWaits{0};
+static std::atomic<ULONGLONG> g_gateFirstWait{0};
+const DWORD kGateTimeoutMs = 20000;
+
+static void WaitForMods() {
+    if (g_modsReady.load(std::memory_order_acquire) || g_gateGaveUp.load()) return;
+    if (GetCurrentThreadId() == g_modsThread.load()) return;
+    ULONGLONG zero = 0;
+    g_gateFirstWait.compare_exchange_strong(zero, GetTickCount64());
+    g_gateWaits.fetch_add(1);
+    if (WaitForSingleObject(g_modsReadyEvent, kGateTimeoutMs) != WAIT_OBJECT_0 && !g_gateGaveUp.exchange(true))
+        Log("start-up gate: mods took over %lu s to load - the game goes on without them being ready", kGateTimeoutMs / 1000);
+}
+
+static bool StartupGateOpen() { return g_modsReady.load(std::memory_order_acquire) || g_gateGaveUp.load() || !g_modsReadyEvent; }
+
+static void NoteModsThread() { g_modsThread = GetCurrentThreadId(); }
+
+static void OpenStartupGate() {
+    g_modsReady.store(true, std::memory_order_release);
+    if (g_modsReadyEvent) SetEvent(g_modsReadyEvent);
+    ULONGLONG first = g_gateFirstWait.load();
+    if (int n = g_gateWaits.load())
+        Log("start-up gate: open, %d game file read(s) waited for the mods (first %llu ms ago)", n, GetTickCount64() - first);
+    else
+        Log("start-up gate: open, no game file read had to wait");
+}
+
+typedef HANDLE (WINAPI *CreateFileWFn)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+typedef FILE* (*WfopenFn)(const wchar_t*, const wchar_t*);
+typedef errno_t (*WfopenSFn)(FILE**, const wchar_t*, const wchar_t*);
+typedef FILE* (*FiopenFn)(const wchar_t*, int, int);
+typedef int (*Wstat64Fn)(const wchar_t*, struct _stat64*);
+typedef DWORD (WINAPI *GetFileAttributesWFn)(LPCWSTR);
+typedef BOOL (WINAPI *GetFileAttributesExWFn)(LPCWSTR, GET_FILEEX_INFO_LEVELS, LPVOID);
+static CreateFileWFn g_gCreateFileW;
+static WfopenFn g_gWfopen;
+static WfopenSFn g_gWfopenS;
+static FiopenFn g_gFiopen;
+static Wstat64Fn g_gWstat64;
+static GetFileAttributesWFn g_gGetFileAttributesW;
+static GetFileAttributesExWFn g_gGetFileAttributesExW;
+
+static HANDLE WINAPI Gate_CreateFileW(LPCWSTR p, DWORD a, DWORD s, LPSECURITY_ATTRIBUTES sa, DWORD d, DWORD f, HANDLE t) {
+    WaitForMods(); return g_gCreateFileW(p, a, s, sa, d, f, t);
+}
+static FILE* Gate_wfopen(const wchar_t* p, const wchar_t* m) { WaitForMods(); return g_gWfopen(p, m); }
+static errno_t Gate_wfopen_s(FILE** f, const wchar_t* p, const wchar_t* m) { WaitForMods(); return g_gWfopenS(f, p, m); }
+static FILE* Gate_Fiopen(const wchar_t* p, int m, int pr) { WaitForMods(); return g_gFiopen(p, m, pr); }
+static int Gate_wstat64(const wchar_t* p, struct _stat64* st) { WaitForMods(); return g_gWstat64(p, st); }
+static DWORD WINAPI Gate_GetFileAttributesW(LPCWSTR p) { WaitForMods(); return g_gGetFileAttributesW(p); }
+static BOOL WINAPI Gate_GetFileAttributesExW(LPCWSTR p, GET_FILEEX_INFO_LEVELS l, LPVOID i) {
+    WaitForMods(); return g_gGetFileAttributesExW(p, l, i);
+}
+
+// Called from DllMain: only memory writes and a kernel object, safe under the loader lock.
+static void InstallStartupGate() {
+    g_modsReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_modsReadyEvent) { Log("start-up gate: no event (error %lu) - not installed", GetLastError()); return; }
+    HMODULE exe = GetModuleHandleW(nullptr);
+    struct { const char* dll; const char* func; void* hook; void** original; } gates[] = {
+        {"KERNEL32.dll", "CreateFileW", (void*)Gate_CreateFileW, (void**)&g_gCreateFileW},
+        {"api-ms-win-crt-stdio-l1-1-0.dll", "_wfopen", (void*)Gate_wfopen, (void**)&g_gWfopen},
+        {"api-ms-win-crt-stdio-l1-1-0.dll", "_wfopen_s", (void*)Gate_wfopen_s, (void**)&g_gWfopenS},
+        {"MSVCP140.dll", "?_Fiopen@std@@YAPEAU_iobuf@@PEB_WHH@Z", (void*)Gate_Fiopen, (void**)&g_gFiopen},
+        {"api-ms-win-crt-filesystem-l1-1-0.dll", "_wstat64", (void*)Gate_wstat64, (void**)&g_gWstat64},
+        {"KERNEL32.dll", "GetFileAttributesW", (void*)Gate_GetFileAttributesW, (void**)&g_gGetFileAttributesW},
+        {"KERNEL32.dll", "GetFileAttributesExW", (void*)Gate_GetFileAttributesExW, (void**)&g_gGetFileAttributesExW},
+    };
+    int n = 0;
+    for (auto& g : gates) {
+        void** slot = FindImportSlot(exe, g.dll, g.func);
+        if (!slot || !*slot) continue;
+        *g.original = *slot;               // set before the slot changes: game threads may call at once
+        MemoryBarrier();
+        WriteSlot(slot, g.hook);
+        ++n;
+    }
+    Log("start-up gate: %d of %zu file functions wait for the mods", n, std::size(gates));
+}
+
 static void InstallHooks() {
     HMODULE lua = GetModuleHandleW(L"lua51.dll");
     if (!lua) { Log("FATAL: lua51.dll is not loaded yet; hooks not installed"); return; }
@@ -2024,6 +2136,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
         Log("SMLoader %s starting (api v%d), loader dir %s", SMLOADER_VERSION, SMLOADER_API_VERSION, g_loaderDirU8.c_str());
         AddVectoredExceptionHandler(1, CrashHandler);
         InstallHooks();   // only memory writes: safe under the loader lock
+        InstallStartupGate();
         // Load mods as soon as process start-up finishes (a thread created here
         // cannot run until the loader lock is released). If the game creates a
         // Lua state first, Hook_luaL_newstate wins the call_once and this waits.
