@@ -375,6 +375,7 @@ static bool Register(const std::wstring& dir, const std::wstring& uninstaller, D
               SetRegString(k, L"InstallDate", date) &&
               SetRegString(k, L"UninstallString", L"\"" + uninstaller + L"\" /uninstall") &&
               SetRegString(k, L"QuietUninstallString", L"\"" + uninstaller + L"\" /uninstall /S") &&
+              SetRegString(k, L"DisplayIcon", uninstaller + L",0") &&
               SetRegString(k, L"URLInfoAbout", kRepoUrl) &&
               SetRegString(k, L"HelpLink", kRepoUrl) &&
               SetRegDword(k, L"EstimatedSize", sizeKb) &&
@@ -1304,7 +1305,10 @@ static int RunGui() {
     wc.lpfnWndProc = WndProc;
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(1));
+    wc.hIcon = (HICON)LoadImageW(wc.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXICON),
+                                 GetSystemMetrics(SM_CYICON), LR_DEFAULTCOLOR);
+    wc.hIconSm = (HICON)LoadImageW(wc.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+                                   GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
     wc.lpszClassName = L"SMLoaderSetup";
     RegisterClassExW(&wc);
 
