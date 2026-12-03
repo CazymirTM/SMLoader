@@ -2,7 +2,7 @@
 #
 #   .\build.ps1                      build into .\build
 #   .\build.ps1 -Install             build and install into the game (game must be closed)
-#   .\build.ps1 -Package             build and create release zips in .\dist
+#   .\build.ps1 -Package             build and create the release zips and SMLoader-Setup exe in .\dist
 #   .\build.ps1 -GameDir "D:\Games\Steam\steamapps\common\Scrap Mechanic" -Install
 #
 # Needs Visual Studio 2022/2026 (or Build Tools) with "Desktop development with C++".
@@ -125,8 +125,13 @@ if ($Package) {
     Remove-Item $zip2 -ErrorAction SilentlyContinue
     Compress-Archive -Path (Join-Path $d '*') -DestinationPath $zip2
     Remove-Item $stage -Recurse -Force
+    # Installer: the same winmm.dll and example mods inside one exe.
+    & (Join-Path $src 'installer\build-setup.ps1')
+    $setup = Join-Path $dist "SMLoader-Setup-v$version.exe"
+    Copy-Item (Join-Path $out 'SMLoader-Setup.exe') $setup -Force
     Write-Host "Packaged: $zip1"
     Write-Host "          $zip2"
+    Write-Host "          $setup"
 }
 
 if (-not $Install) { return }

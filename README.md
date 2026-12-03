@@ -21,6 +21,15 @@ they load, and the screen, for menus and overlays.
 
 ## Install (players)
 
+**With the installer:** download `SMLoader-Setup-v1.6.0.exe` from **Releases**
+and run it. It finds the game through Steam (or lets you pick the folder),
+updates an older SMLoader in place, keeps your mods, and adds SMLoader to
+Windows' *Apps & features* so you can uninstall it from there. It only asks for
+administrator rights if the game folder is protected. Windows SmartScreen may
+warn about it because the exe isn't code-signed: click *More info*, then *Run anyway*.
+
+**By hand, from the zip:**
+
 1. Download `SMLoader-v1.6.0.zip` from **Releases**.
 2. Open your game folder: Steam → right-click Scrap Mechanic → *Manage* →
    *Browse local files*.
@@ -37,8 +46,16 @@ supports it has its own page there. SMLoader's page has the switches from
 
 ![The MODS page](docs/modsmenu.jpg)
 
-**Uninstall:** delete `Release\winmm.dll`. Steam's "verify files" won't remove
-it for you.
+**Uninstall:** in Windows Settings → *Apps* → *Installed apps*, uninstall
+"SMLoader (Scrap Mechanic mod loader)", or run the installer again and click
+*Uninstall*. Your `SMLoader` folder and mods stay unless you tick the box to
+recycle it. Installed by hand? Delete `Release\winmm.dll`. Steam's "verify files"
+won't remove it for you.
+
+The installer also runs from scripts: `SMLoader-Setup.exe /S [/examples]
+[/D=<game folder>]` installs, `/uninstall /S [/purge]` uninstalls. Exit codes:
+0 done, 1 failed, 2 the game is running, 3 game folder not found. Each run
+writes to `SMLoader\installer.log`.
 
 ### Folder layout
 

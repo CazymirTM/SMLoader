@@ -1,5 +1,18 @@
 # Changelog
 
+## Installer for 1.6.0
+
+- **SMLoader-Setup-v1.6.0.exe**: one file that installs the same loader as the
+  zip. It finds Scrap Mechanic through Steam, tells which SMLoader version is
+  installed and updates it, keeps a `winmm.dll` from another tool as a backup
+  (put back on uninstall), and can add the example mods.
+- SMLoader now shows up in Windows' *Apps & features*. Uninstalling removes
+  `winmm.dll` and keeps your mods unless you choose to recycle the `SMLoader`
+  folder.
+- Silent mode for scripts (`/S`, `/uninstall`, `/examples`, `/purge`, `/D=`).
+- The loader itself is unchanged: the installer carries the published 1.6.0
+  `winmm.dll`, byte for byte.
+
 ## 1.6.0 — SMModsMenu
 
 - **A MODS button in the pause menu**, under UNSTUCK (in Challenge mode under
