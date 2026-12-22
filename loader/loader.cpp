@@ -114,6 +114,7 @@ static void InitPaths() {
                   "Achievements=1\n"
                   "\n"
                   "[fixes]\n"
+                  "; both only for game versions before 1.1, which has its own (Options: Physics Quality, Fast)\n"
                   "; process network packets as they arrive (helps when you join someone's world)\n"
                   "NetworkFix=1\n"
                   "; faster physics solver for big creations, same results\n"
@@ -1609,14 +1610,14 @@ static int Api_AddPresentCallback(void (*fn)(void*, void*), void* user) {
 // ---------------------------------------------------------------------------
 static void EnableAchievements() {
     if (!g_cfg.achievements) { Log("Achievements=0: achievements follow the game's rules for modified files"); return; }
+    // (the game object is loaded into rdx just before this, from a register that differs per version)
     static const int sig[] = {
-        0x48, 0x8B, 0x56, 0x08,                     // mov   rdx, [rsi+8]            game
         0x48, 0x8B, 0x05, -1, -1, -1, -1,           // mov   rax, [achievement manager]
         0x48, 0x8B, 0x08,                           // mov   rcx, [rax]
-        0x0F, 0xB6, 0x82, 0xF0, 0x00, 0x00, 0x00,   // movzx eax, byte [rdx+F0h]     core files modified?
+        0x0F, 0xB6, 0x82, 0xF0, 0x00, 0x00, 0x00,   // movzx eax, byte [game+F0h]    core files modified?
         0x88, 0x81, 0x77, 0x03, 0x00, 0x00,         // mov   [rcx+377h], al
     };
-    const size_t patchAt = 14;
+    const size_t patchAt = 10;
     static const BYTE patch[7] = {0x31, 0xC0, 0x0F, 0x1F, 0x44, 0x00, 0x00};   // xor eax, eax; nop
 
     int matches = 0;
@@ -1761,15 +1762,15 @@ static void AddLoaderPage(const std::vector<std::string>& files) {
         }
     };
     static const Item game[] = {
+        {L"loader", L"Achievements", "Achievements", "Steam achievements", "Keep them working while mods add things to the game.", 1, true},
         {L"fixes", L"FastPhysics", "FastPhysics", "Fast physics", "A faster physics solver for big creations, same results.", 1, true},
         {L"fixes", L"NetworkFix", "NetworkFix", "Network fix", "Smoother play in someone else's world.", 1, true},
-        {L"loader", L"Achievements", "Achievements", "Steam achievements", "Keep them working while mods add things to the game.", 1, true},
     };
     static const Item dev[] = {
         {L"loader", L"LogScriptLoads", "LogScriptLoads", "Log script loading", "Write every script the game loads to loader.log.", 0, false},
         {L"loader", L"EnableOverrides", "EnableOverrides", "Script overrides", "Use replacement scripts from SMLoader\\overrides.", 1, false},
     };
-    items("GAME", game, std::size(game));
+    items("GAME", game, GameHasOwnFixes() ? 1 : std::size(game));   // the fixes do nothing on 1.1+
 
     static std::vector<std::wstring> names;            // the handlers point into it
     names.reserve(files.size());

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.2 — Scrap Mechanic 1.1
+
+- **Works with Scrap Mechanic 1.1** (1.1.0.917).
+- **Fixed: Steam achievements** stopped counting with mods on 1.1, because the
+  game's code around that switch changed.
+- **The network fix and fast physics step aside on 1.1 and later.** The game now
+  has both itself: a player who falls behind the host catches up on their own,
+  and Options → Gameplay → Physics Quality has "Fast" settings. Replacing the
+  solver would have overridden that choice. On older game versions both fixes
+  work as before.
+- No API changes (still version 5): existing mods keep working unchanged.
+
 ## 1.6.1 — co-op fix
 
 - **Fixed: joining a friend's world could fail with "Invalid checksum for

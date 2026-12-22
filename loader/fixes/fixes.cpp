@@ -13,6 +13,10 @@
 //    from the game's own code; the idea comes from Scrap-Mods' networking-fix
 //    (https://github.com/Scrap-Mods/networking-fix). No code is shared with it.
 //
+// Both are for game versions before 1.1. Since 1.1 a client that falls behind
+// catches up by itself, and Physics Quality has "Fast" solvers of its own.
+// Replacing the solver there would override the player's choice in the options.
+//
 // Nothing here touches files, saves or the Lua side.
 
 #define WIN32_LEAN_AND_MEAN
@@ -380,8 +384,26 @@ bool PatchCode(void* at, const void* bytes, size_t len) {
     return true;
 }
 
+// From the exe's version resource (1.1.0.917 -> 1, 1).
+bool GameHasOwnFixes() {
+    HMODULE exe = GetModuleHandleW(nullptr);
+    HRSRC r = FindResourceW(exe, MAKEINTRESOURCEW(VS_VERSION_INFO), RT_VERSION);
+    HGLOBAL h = r ? LoadResource(exe, r) : nullptr;
+    auto p = h ? (const uint8_t*)LockResource(h) : nullptr;
+    const DWORD size = r ? SizeofResource(exe, r) : 0;
+    for (DWORD i = 0; p && i + sizeof(VS_FIXEDFILEINFO) <= size; i += 4) {
+        const auto v = Read<VS_FIXEDFILEINFO>(p + i);
+        if (v.dwSignature == VS_FFI_SIGNATURE) return v.dwFileVersionMS >= MAKELONG(1, 1);
+    }
+    return false;
+}
+
 void InstallGameFixes(const wchar_t* ini, void (*log)(const char* fmt, ...)) {
     Log = log;
+    if (GameHasOwnFixes()) {
+        Log("fixes: not needed, this game version has its own network catch-up and fast physics");
+        return;
+    }
     auto get = [&](const wchar_t* key, int def) { return (int)GetPrivateProfileIntW(L"fixes", key, def, ini); };
     if (!InitSections()) { Log("fixes: unexpected game executable, none applied"); return; }
     if (get(L"NetworkFix", 1)) InstallNetworkFix();

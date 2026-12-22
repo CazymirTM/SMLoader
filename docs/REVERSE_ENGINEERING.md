@@ -1,6 +1,7 @@
 # How Scrap Mechanic runs Lua (reverse-engineering notes)
 
 These findings come from Scrap Mechanic **1.0.7a (build 903)**, Steam, x64.
+The signatures SMLoader uses were checked again on **1.1.0 (build 917)**.
 They came from the import table, from strings and code in the binary
 (examined with Ghidra), and from probing the running game through SMLoader.
 
@@ -96,11 +97,16 @@ They came from the import table, from strings and code in the binary
 - The network fix makes the "first packet" branch before that decision
   unconditional, so the queue stays empty.
 
+- 1.1.0.917 reworked this: the queue, tick and packet-kind fields are still
+  there, but a client drains several queued ticks per frame while it is behind.
+  SMLoader applies no network fix there.
+
 ## Physics solver
 
 - Islands are solved with Bullet's `btMLCPSolver` + `btDantzigSolver`. The fast
   solver replaces vtable slot 1 (`solveMLCP`) of `btDantzigSolver`, found
-  through RTTI.
+  through RTTI. Since 1.1 the game has "Fast" solvers of its own (Physics
+  Quality), so SMLoader leaves the solver alone there.
 
 ## Rendering
 

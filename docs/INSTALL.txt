@@ -1,7 +1,7 @@
 SMLoader - native mod loader for Scrap Mechanic
 ================================================
 
-Made for Scrap Mechanic 1.0.7a (Steam, Windows 64-bit).
+Made for Scrap Mechanic 1.1 (Steam, Windows 64-bit).
 
 INSTALL
 -------
@@ -15,7 +15,7 @@ INSTALL
 5. Start the game from Steam as usual.
 
 To check it's working, open  SMLoader\loader.log  after starting the game.
-It should start with "SMLoader 1.6.1 starting".
+It should start with "SMLoader 1.6.2 starting".
 
 MOD SETTINGS
 ------------

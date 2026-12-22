@@ -14,14 +14,14 @@ they load, and the screen, for menus and overlays.
   ([guide](docs/EXTENSIONS.md)), and **SMModsMenu**, a settings page for your mod
   in the game's pause menu ([guide](docs/MODSMENU.md)).
 
-> Built for **Scrap Mechanic 1.0.7a** (Steam, Windows x64). Not affiliated
+> Built for **Scrap Mechanic 1.1** (tested on 1.1.0.917) (Steam, Windows x64). Not affiliated
 > with or endorsed by Axolot Games.
 
 ---
 
 ## Install (players)
 
-**With the installer:** download `SMLoader-Setup-v1.6.1.exe` from **Releases**
+**With the installer:** download `SMLoader-Setup-v1.6.2.exe` from **Releases**
 and run it. It finds the game through Steam (or lets you pick the folder),
 updates an older SMLoader in place, keeps your mods, and adds SMLoader to
 Windows' *Apps & features* so you can uninstall it from there. It only asks for
@@ -30,7 +30,7 @@ warn about it because the exe isn't code-signed: click *More info*, then *Run an
 
 **By hand, from the zip:**
 
-1. Download `SMLoader-v1.6.1.zip` from **Releases**.
+1. Download `SMLoader-v1.6.2.zip` from **Releases**.
 2. Open your game folder: Steam → right-click Scrap Mechanic → *Manage* →
    *Browse local files*.
 3. Copy `Release\winmm.dll` into the game's `Release` folder (next to
@@ -38,7 +38,7 @@ warn about it because the exe isn't code-signed: click *More info*, then *Run an
 4. Copy the `SMLoader` folder into the game folder (next to `Release`).
 5. Put mod `.dll` files in `SMLoader\mods\` and start the game normally.
 
-To check it worked, `SMLoader\loader.log` should start with `SMLoader 1.6.1 starting`.
+To check it worked, `SMLoader\loader.log` should start with `SMLoader 1.6.2 starting`.
 
 **Change mod settings in the game:** press Esc and click **MODS**. Every mod that
 supports it has its own page there. SMLoader's page has the switches from
@@ -81,7 +81,7 @@ Scrap Mechanic\
 | `LoadMods` | `1` | Load DLLs from `SMLoader\mods\` |
 | `Achievements` | `1` | Keep Steam achievements working when a mod changes the game's data. `0` = the game's own rule: no achievements while its data files are modified |
 
-`[fixes]` section:
+`[fixes]` section (only used on game versions before 1.1):
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -92,7 +92,11 @@ Scrap Mechanic\
 
 ## Built-in fixes
 
-Things the game could do better, fixed by the loader. Each one checks the
+**Not used on Scrap Mechanic 1.1 and later**, which has both itself: a client
+that falls behind catches up on its own, and *Options → Gameplay → Physics
+Quality* offers "Fast" solvers. SMLoader leaves those alone.
+
+On older versions: things the game could do better, fixed by the loader. Each one checks the
 game's code first and leaves it alone if it isn't the code it knows.
 
 - **Network fix** (for players who join a world): the game postpones some
